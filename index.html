@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drop Clone — хостинг и редактор</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#0a0e1a;color:#e2e8f0;min-height:100vh;padding:24px}
+  .container{max-width:960px;margin:0 auto}
+  .view{display:none}.view.active{display:block}
+  h1{font-size:2rem;margin-bottom:8px;background:linear-gradient(135deg,#38bdf8,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .subtitle{color:#94a3b8;margin-bottom:24px}
+  
+  /* Стили для инструкции */
+  .instructions{background:#111827;border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:24px;font-size:0.95rem;line-height:1.6}
+  .instructions h3{color:#38bdf8;margin-bottom:12px;font-size:1.1rem}
+  .instructions ol{padding-left:20px;margin-bottom:12px}
+  .instructions li{margin-bottom:8px}
+  .instructions a{color:#a78bfa;text-decoration:none}
+  .instructions a:hover{text-decoration:underline}
+  .instructions code{background:#1e293b;padding:2px 6px;border-radius:4px;color:#fca5a5;font-family:monospace}
+  .warning-box{background:rgba(220,38,38,0.1);border-left:4px solid #dc2626;padding:12px;margin-top:16px;color:#fca5a5;font-size:0.9rem}
+
+  .btn{display:inline-block;padding:10px 18px;background:#334155;color:#e2e8f0;border:none;border-radius:8px;font-weight:600;font-size:.95rem;cursor:pointer;text-decoration:none;font-family:inherit;transition:background .15s;white-space:nowrap}
+  .btn:hover{background:#475569}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-primary{background:#38bdf8;color:#0a0e1a}.btn-primary:hover{background:#7dd3fc}
+  .btn-danger{background:#dc2626}.btn-danger:hover{background:#ef4444}
+  .btn-success{background:#10b981;color:#fff}.btn-success:hover{background:#059669}
+  .btn-block{display:block;width:100%;text-align:center}
+  
+  input[type="text"],input[type="password"]{width:100%;padding:12px 14px;background:#1e293b;border:1px solid #334155;border-radius:8px;color:#e2e8f0;font-size:1rem;font-family:inherit}
+  input:focus{outline:none;border-color:#38bdf8}
+  .form-group{margin-bottom:16px}
+  .form-label{display:block;margin-bottom:6px;color:#cbd5e1}
+  
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid #1e293b;flex-wrap:wrap;gap:10px}
+  .user-chip{display:flex;align-items:center;gap:10px}
+  .user-avatar{width:32px;height:32px;border-radius:50%;background:#38bdf8;color:#0a0e1a;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.9rem}
+  
+  .project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:16px}
+  .project-card{background:#111827;border:1px solid #1e293b;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+  .project-card h3{font-size:1.05rem;color:#e2e8f0;margin-bottom:4px;word-break:break-all}
+  .project-card .url{color:#38bdf8;font-size:.85rem;word-break:break-all;font-family:'SF Mono',Monaco,monospace;text-decoration:none}
+  .project-card .url:hover{text-decoration:underline}
+  .project-card .meta{color:#64748b;font-size:.8rem}
+  .project-card .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .project-card .actions .btn{padding:6px 12px;font-size:.85rem}
+  
+  .drop-zone{border:3px dashed #334155;border-radius:16px;padding:48px 24px;text-align:center;cursor:pointer;background:#111827;transition:all .2s}
+  .drop-zone.dragover{border-color:#38bdf8;background:#1e293b}
+  .drop-zone p{color:#cbd5e1;margin-bottom:8px}
+  .drop-zone small{color:#64748b}
+  .drop-actions{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+  input[type="file"]{display:none}
+  
+  #status{margin-top:16px;color:#94a3b8;min-height:1.5em}
+  #status.error{color:#f87171}#status.success{color:#34d399}
+  .progress-bar{width:100%;height:6px;background:#1e293b;border-radius:3px;overflow:hidden;margin-top:12px;display:none}
+  .progress-bar.active{display:block}
+  .progress-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#a78bfa);width:0%;transition:width .3s}
+  
+  .edit-layout{display:grid;grid-template-columns:260px 1fr;gap:16px;margin-top:16px;min-height:500px}
+  .file-tree{background:#111827;border:1px solid #1e293b;border-radius:12px;padding:12px;overflow-y:auto;max-height:70vh}
+  .file-tree .file-item{padding:6px 10px;border-radius:6px;cursor:pointer;font-size:.9rem;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .file-tree .file-item:hover{background:#1e293b}
+  .file-tree .file-item.active{background:#38bdf8;color:#0a0e1a}
+  .file-tree .folder-label{color:#64748b;font-size:.8rem;padding:8px 10px 4px}
+  .editor-pane{background:#111827;border:1px solid #1e293b;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .editor-pane .editor-header{display:flex;justify-content:space-between;align-items:center;color:#cbd5e1;font-size:.9rem;gap:10px;flex-wrap:wrap}
+  textarea.editor{width:100%;flex:1;min-height:400px;background:#0a0e1a;border:1px solid #1e293b;border-radius:8px;padding:12px;color:#e2e8f0;font-family:'SF Mono',Monaco,Consolas,monospace;font-size:.9rem;resize:vertical}
+  textarea.editor:focus{outline:none;border-color:#38bdf8}
+  .empty-state{text-align:center;padding:60px 20px;color:#64748b}
+  .loading{text-align:center;padding:40px;color:#94a3b8}
+  #fatalError{position:fixed;bottom:0;left:0;right:0;background:#dc2626;color:#fff;padding:16px;font-family:monospace;font-size:13px;z-index:9999;max-height:40vh;overflow:auto;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ЭКРАН ВХОДА -->
+  <div class="view active" id="view-login">
+    <h1>Drop Clone</h1>
+    <p class="subtitle">Ваш личный хостинг с постоянными ссылками и редактором</p>
+    
+    <div class="instructions">
+      <h3>🔑 Как получить рабочий API Токен (Инструкция)</h3>
+      <p style="margin-bottom:12px;color:#cbd5e1;">Чтобы сайт мог создавать репозитории и загружать файлы, вам нужен <b>Классический токен</b> (Classic). Токены Fine-grained часто выдают ошибку 401/403 из-за сложной настройки прав.</p>
+      <ol>
+        <li>Нажмите сюда: <a href="https://github.com/settings/tokens/new?scopes=repo&description=Drop+Clone+Hosting" target="_blank" rel="noopener">Создать Classic токен</a> (откроется GitHub).</li>
+        <li>В поле <b>Note</b> напишите любое название, например <code>Drop Clone</code>.</li>
+        <li>В разделе <b>Select scopes</b> поставьте галочку только напротив слова <code>repo</code> (это даст полный доступ к вашим репозиториям).</li>
+        <li>Прокрутите вниз и нажмите зеленую кнопку <b>Generate token</b>.</li>
+        <li>Скопируйте появившийся код (он начинается на <code>ghp_</code>) и вставьте его в поле ниже.</li>
+      </ol>
+      <div class="warning-box">
+        ⚠️ <b>Внимание:</b> Токен показывается только один раз. Никогда и никому его не передавайте. Он хранится только в вашем браузере.
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="inputToken">Вставьте ваш GitHub Токен:</label>
+      <input type="password" id="inputToken" placeholder="ghp_..." autocomplete="off">
+    </div>
+    <button class="btn btn-primary btn-block" id="loginBtn">Войти и начать</button>
+    <div id="loginStatus" style="margin-top:16px;text-align:center;color:#94a3b8;"></div>
+  </div>
+
+  <!-- ЭКРАН ПРОЕКТОВ -->
+  <div class="view" id="view-projects">
+    <div class="topbar">
+      <div class="user-chip"><div class="user-avatar" id="userAvatar">?</div><span id="userName" style="color:#cbd5e1;"></span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary" id="newProjectBtn">+ Новый сайт</button>
+        <button class="btn btn-danger" id="logoutBtn">Выйти</button>
+      </div>
+    </div>
+    <h1 style="font-size:1.5rem;">Мои сайты</h1>
+    <p class="subtitle">Все задеплоенные проекты. Ссылки постоянные.</p>
+    <div id="projectsContainer"><div class="loading">Загрузка...</div></div>
+  </div>
+
+  <!-- ЭКРАН ЗАГРУЗКИ -->
+  <div class="view" id="view-deploy">
+    <div class="topbar"><button class="btn" id="backToProjectsBtn">← Назад</button></div>
+    <h1 style="font-size:1.5rem;">Новый сайт</h1>
+    <p class="subtitle">Перетащите папку, ZIP или отдельные файлы</p>
+    <div class="drop-zone" id="dropZone">
+      <p>Перетащите папку, ZIP или файлы</p>
+      <small>Главный файл автоматически станет <code>index.html</code></small>
+      <div class="drop-actions">
+        <label class="btn" for="folderInput">Выбрать папку</label>
+        <input type="file" id="folderInput" webkitdirectory directory multiple>
+        <label class="btn" for="fileInput">Выбрать файлы</label>
+        <input type="file" id="fileInput" multiple>
+        <label class="btn" for="zipInput">Выбрать ZIP</label>
+        <input type="file" id="zipInput" accept=".zip">
+      </div>
+    </div>
+    <div id="status"></div>
+    <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <!-- ЭКРАН РЕДАКТОРА -->
+  <div class="view" id="view-edit">
+    <div class="topbar">
+      <button class="btn" id="backFromEditBtn">← Назад</button>
+      <a class="btn" id="editSiteLink" href="#" target="_blank" rel="noopener">Открыть сайт</a>
+    </div>
+    <h1 style="font-size:1.5rem;" id="editTitle">Редактирование</h1>
+    <p class="subtitle" id="editSubtitle"></p>
+    <div class="edit-layout">
+      <div class="file-tree" id="fileTree"><div class="loading">Загрузка...</div></div>
+      <div class="editor-pane" id="editorPane"><div class="empty-state">Выберите файл</div></div>
+    </div>
+    <div id="editStatus" style="margin-top:12px;color:#94a3b8;min-height:1.5em;"></div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+'use strict';
+
+// Перехватчик ошибок
+function showFatalError(msg) {
+  var el = document.getElementById('fatalError');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fatalError';
+    document.body.appendChild(el);
+  }
+  el.textContent += '⚠️ ' + msg + '\n';
+  console.error(msg);
+}
+window.addEventListener('error', function (e) { showFatalError((e.message || 'Ошибка') + (e.lineno ? ' (строка ' + e.lineno + ')' : '')); });
+window.addEventListener('unhandledrejection', function (e) { showFatalError((e.reason && (e.reason.message || String(e.reason))) || 'Ошибка Promise'); });
+
+(function () {
+  var GH = 'https://api.github.com';
+  var PREFIX = 'drop-';
+  var MAX_FILE_SIZE = 90 * 1024 * 1024;
+
+  var state = {
+    token: localStorage.getItem('dc_token') || '',
+    user: null,
+    projects: [],
+    currentProject: null,
+    currentBranch: null,
+    currentFile: null,
+    deploying: false
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function showView(name) {
+    var vs = document.querySelectorAll('.view');
+    for (var i = 0; i < vs.length; i++) vs[i].classList.remove('active');
+    var v = $('view-' + name); if (v) v.classList.add('active');
+  }
+  function setText(id, t) { var e = $(id); if (e) e.textContent = t; }
+  function setStatus(id, m, c) { var e = $(id); if (e) { e.textContent = m || ''; e.className = c || ''; } }
+
+  // Безопасное кодирование Base64
+  function arrayBufferToBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var binary = '';
+    var CHUNK = 0x8000;
+    for (var i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
+  }
+  function base64ToArrayBuffer(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+  function textToBase64(text) { return arrayBufferToBase64(new TextEncoder().encode(text).buffer); }
+  function base64ToText(b64) { return new TextDecoder('utf-8').decode(base64ToArrayBuffer(b64)); }
+
+  function blobToBase64(blob) {
+    return new Promise(function(resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function() { try { resolve(arrayBufferToBase64(reader.result)); } catch(e) { reject(e); } };
+      reader.onerror = function() { reject(new Error('Ошибка чтения файла')); };
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
+  // API GitHub
+  function ghFetch(path, opts) {
+    opts = opts || {};
+    var headers = {
+      'Authorization': 'Bearer ' + state.token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json'
+    };
+    if (opts.headers) for (var k in opts.headers) headers[k] = opts.headers[k];
+    var o = {}; for (var kk in opts) o[kk] = opts[kk];
+    o.headers = headers;
+    return fetch(GH + path, o).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = JSON.parse(txt); } catch (e) { data = { raw: txt }; }
+        if (!res.ok) {
+          var err = new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
+          err.status = res.status; err.data = data; throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function validateToken(token) {
+    return fetch(GH + '/user', {
+      headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+    }).then(function (r) {
+      if (!r.ok) {
+        if (r.status === 401) throw new Error('Токен недействителен (401). Проверьте, что вы скопировали его полностью и без пробелов.');
+        throw new Error('Ошибка проверки токена (HTTP ' + r.status + ')');
+      }
+      return r.json();
+    });
+  }
+
+  // Утилиты
+  function getMimeType(path) {
+    var ext = path.split('.').pop().toLowerCase();
+    var m = {
+      html:'text/html',htm:'text/html',css:'text/css',js:'application/javascript',
+      json:'application/json',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',
+      gif:'image/gif',svg:'image/svg+xml',webp:'image/webp',ico:'image/x-icon',
+      txt:'text/plain',md:'text/markdown',xml:'application/xml',pdf:'application/pdf',
+      woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',otf:'font/otf',
+      mp4:'video/mp4',webm:'video/webm',mp3:'audio/mpeg',wav:'audio/wav',wasm:'application/wasm'
+    };
+    return m[ext] || 'application/octet-stream';
+  }
+  function isTextFile(path) {
+    var name = path.split('/').pop();
+    var ext = name.indexOf('.') === -1 ? '' : name.split('.').pop().toLowerCase();
+    var exts = ['html','htm','css','js','json','txt','md','xml','svg','yml','yaml','csv','ts','jsx','tsx','vue','toml','ini','conf','sh','bat','py','rb','go','rs','c','h','cpp','hpp','java','php','sql'];
+    if (exts.indexOf(ext) !== -1) return true;
+    if (name === '.nojekyll' || name === '.gitignore') return true;
+    return false;
+  }
+  function normalizePath(p) {
+    return String(p).replace(/\\/g, '/').split('/').filter(function (s) { return s && s !== '.' && s !== '..'; }).join('/');
+  }
+  function stripCommonRoot(files) {
+    var paths = Object.keys(files);
+    if (paths.length === 0) return files;
+    var firstSlash = paths[0].indexOf('/');
+    if (firstSlash === -1) return files;
+    var candidate = paths[0].substring(0, firstSlash + 1);
+    for (var i = 0; i < paths.length; i++) {
+      if (paths[i].indexOf(candidate) !== 0 || paths[i].length <= candidate.length) return files;
+    }
+    var out = {};
+    for (var k in files) out[k.substring(candidate.length)] = files[k];
+    return out;
+  }
+  
+  // Проверка размеров
+  function checkFileSizes(files) {
+    var problems = [];
+    for (var path in files) {
+      if (files[path].size > MAX_FILE_SIZE) {
+        problems.push(path + ' (' + (files[path].size / 1024 / 1024).toFixed(1) + ' МБ)');
+      }
+    }
+    if (problems.length > 0) throw new Error('Файлы слишком большие (лимит ~100 МБ):\n' + problems.join('\n'));
+  }
+
+  // АВТОПЕРЕИМЕНОВАНИЕ В INDEX.HTML
+  function autoRenameToIndex(files) {
+    if (files['index.html'] || files['index.htm']) return files; // Уже есть
+    
+    var paths = Object.keys(files);
+    // Ищем html файлы
+    var htmlFile = null;
+    for (var i = 0; i < paths.length; i++) {
+      var lower = paths[i].toLowerCase();
+      if (lower.endsWith('.html') || lower.endsWith('.htm')) {
+        htmlFile = paths[i];
+        break; // Берем первый попавшийся
+      }
+    }
+    
+    if (htmlFile) {
+      files['index.html'] = files[htmlFile];
+      delete files[htmlFile];
+      console.log('Автоматически переименован ' + htmlFile + ' в index.html');
+    }
+    return files;
+  }
+
+  // Чтение файлов
+  function readInputFiles(fileList) {
+    var files = {};
+    var chain = Promise.resolve();
+    Array.prototype.forEach.call(fileList, function (file) {
+      chain = chain.then(function () {
+        return file.arrayBuffer().then(function (buf) {
+          var path = file.webkitRelativePath || file.name;
+          var slash = path.indexOf('/');
+          if (slash !== -1) path = path.substring(slash + 1);
+          path = normalizePath(path);
+          if (path) files[path] = new Blob([buf], { type: file.type || getMimeType(path) });
+        });
+      });
+    });
+    return chain.then(function () { return files; });
+  }
+
+  function readZipFile(zipFile) {
+    if (typeof JSZip === 'undefined') return Promise.reject(new Error('JSZip не загружен'));
+    return JSZip.loadAsync(zipFile).then(function (zip) {
+      var files = {};
+      var entries = [];
+      zip.forEach(function (rp, ze) { if (!ze.dir) entries.push(rp); });
+      var chain = Promise.resolve();
+      entries.forEach(function (ep) {
+        chain = chain.then(function () {
+          var p = normalizePath(ep);
+          if (!p || p.indexOf('__MACOSX/') === 0 || p === '.DS_Store') return;
+          return zip.files[ep].async('blob').then(function (blob) {
+            files[p] = new Blob([blob], { type: getMimeType(p) });
+          });
+        });
+      });
+      return chain.then(function () { return files; });
+    });
+  }
+
+  function traverseEntry(entry, prefix, out) {
+    return new Promise(function (resolve, reject) {
+      if (entry.isFile) {
+        entry.file(function (file) {
+          var full = normalizePath(prefix + file.name);
+          var slash = full.indexOf('/');
+          var cleaned = slash !== -1 ? full.substring(slash + 1) : full;
+          if (cleaned && cleaned.indexOf('__MACOSX/') !== 0) {
+            out[cleaned] = new Blob([file], { type: file.type || getMimeType(cleaned) });
+          }
+          resolve();
+        }, reject);
+      } else if (entry.isDirectory) {
+        var reader = entry.createReader();
+        var readBatch = function () {
+          reader.readEntries(function (ents) {
+            if (ents.length === 0) return resolve();
+            var chain = Promise.resolve();
+            ents.forEach(function (e) { chain = chain.then(function () { return traverseEntry(e, prefix + entry.name + '/', out); }); });
+            chain.then(readBatch, reject);
+          }, reject);
+        };
+        readBatch();
+      } else resolve();
+    });
+  }
+
+  function readDroppedItems(items) {
+    var out = {};
+    var chain = Promise.resolve();
+    Array.prototype.forEach.call(items, function (item) {
+      var e = item.webkitGetAsEntry && item.webkitGetAsEntry();
+      if (e) chain = chain.then(function () { return traverseEntry(e, '', out); });
+    });
+    return chain.then(function () { return out; });
+  }
+
+  // Деплой
+  function deployFiles(files) {
+    var user = state.user.login;
+    var repo = PREFIX + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 7);
+    var branch = 'main', baseSha = null;
+
+    if (!files['.nojekyll']) files['.nojekyll'] = new Blob([''], { type: 'text/plain' });
+
+    function prog(msg, pct) {
+      setStatus('status', msg);
+      if (pct !== undefined) { $('progressBar').classList.add('active'); $('progressFill').style.width = pct + '%'; }
+    }
+
+    return Promise.resolve().then(function () {
+      checkFileSizes(files);
+      prog('Создание репозитория...', 5);
+      return ghFetch('/user/repos', {
+        method: 'POST',
+        body: JSON.stringify({ name: repo, private: false, auto_init: true, description: 'Drop Clone site' })
+      });
+    }).then(function () {
+      prog('Инициализация...', 8);
+      var attempts = 0;
+      function waitRef() {
+        attempts++;
+        if (attempts > 20) throw new Error('Ветка не появилась. Попробуйте снова.');
+        return new Promise(function (r) { setTimeout(r, 800); }).then(function () {
+          return ghFetch('/repos/' + user + '/' + repo + '/git/ref/heads/main')
+            .then(function (ref) { baseSha = ref.object.sha; branch = 'main'; })
+            .catch(function () {
+              return ghFetch('/repos/' + user + '/' + repo + '/git/ref/heads/master')
+                .then(function (ref) { baseSha = ref.object.sha; branch = 'master'; })
+                .catch(waitRef);
+            });
+        });
+      }
+      return waitRef();
+    }).then(function () {
+      var entries = Object.keys(files).map(function (k) { return [k, files[k]]; });
+      var total = entries.length, done = 0, idx = 0, firstErr = null;
+      var treeItems = [];
+      prog('Загрузка: 0 / ' + total, 10);
+
+      function worker() {
+        if (firstErr || idx >= entries.length) return Promise.resolve();
+        var i = idx++;
+        var path = entries[i][0], blob = entries[i][1];
+        return blobToBase64(blob).then(function (b64) {
+          return ghFetch('/repos/' + user + '/' + repo + '/git/blobs', {
+            method: 'POST', body: JSON.stringify({ content: b64, encoding: 'base64' })
+          });
+        }).then(function (r) {
+          treeItems.push({ path: path, mode: '100644', type: 'blob', sha: r.sha });
+          done++;
+          prog('Загрузка: ' + done + ' / ' + total, 10 + Math.floor((done / total) * 70));
+          return worker();
+        }).catch(function (err) { if (!firstErr) firstErr = new Error('Файл «' + path + '»: ' + err.message); });
+      }
+      var ws = [];
+      for (var w = 0; w < 5; w++) ws.push(worker());
+      return Promise.all(ws).then(function () {
+        if (firstErr) throw firstErr;
+        if (treeItems.length === 0) throw new Error('Нет файлов');
+        return treeItems;
+      });
+    }).then(function (treeItems) {
+      prog('Дерево...', 82);
+      return ghFetch('/repos/' + user + '/' + repo + '/git/trees', { method: 'POST', body: JSON.stringify({ tree: treeItems }) });
+    }).then(function (tree) {
+      prog('Коммит...', 87);
+      return ghFetch('/repos/' + user + '/' + repo + '/git/commits', {
+        method: 'POST', body: JSON.stringify({ message: 'Deploy ' + new Date().toISOString(), tree: tree.sha, parents: [baseSha] })
+      });
+    }).then(function (commit) {
+      prog('Обновление ветки...', 92);
+      return ghFetch('/repos/' + user + '/' + repo + '/git/refs/heads/' + branch, {
+        method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: true })
+      });
+    }).then(function () {
+      prog('Включение Pages...', 96);
+      var tries = 0;
+      function enable() {
+        tries++;
+        return ghFetch('/repos/' + user + '/' + repo + '/pages', {
+          method: 'POST', body: JSON.stringify({ source: { branch: branch, path: '/' } })
+        }).then(function () { return true; }).catch(function (e) {
+          if (e.status === 409) return true;
+          if (tries < 3) return new Promise(function (r) { setTimeout(r, 2000); }).then(enable);
+          return false;
+        });
+      }
+      return enable();
+    }).then(function (pagesOk) {
+      return { url: 'https://' + user + '.github.io/' + repo + '/', repo: repo, pagesEnabled: pagesOk };
+    });
+  }
+
+  // Проекты
+  function loadProjects() {
+    $('projectsContainer').innerHTML = '<div class="loading">Загрузка...</div>';
+    return ghFetch('/user/repos?per_page=100&sort=updated&affiliation=owner').then(function (repos) {
+      state.projects = repos.filter(function (r) { return r.name.indexOf(PREFIX) === 0; });
+      renderProjects();
+    }).catch(function (err) {
+      $('projectsContainer').innerHTML = '<div class="empty-state">Ошибка: ' + err.message + '</div>';
+    });
+  }
+
+  function renderProjects() {
+    var c = $('projectsContainer');
+    if (state.projects.length === 0) {
+      c.innerHTML = '<div class="empty-state">Пока нет проектов.<br>Нажмите «+ Новый сайт».</div>';
+      return;
+    }
+    var html = '<div class="project-grid">';
+    state.projects.forEach(function (p) {
+      var url = 'https://' + state.user.login + '.github.io/' + p.name + '/';
+      var d = new Date(p.created_at).toLocaleDateString('ru-RU');
+      html += '<div class="project-card">';
+      html += '<div><h3>' + p.name + '</h3>';
+      html += '<a class="url" href="' + url + '" target="_blank" rel="noopener">' + url + '</a></div>';
+      html += '<div class="meta">Создан: ' + d + '</div>';
+      html += '<div class="actions">';
+      html += '<button class="btn btn-primary" data-action="edit" data-repo="' + p.name + '">Редактор</button>';
+      html += '<button class="btn btn-success" data-action="rename" data-repo="' + p.name + '">Сменить URL</button>';
+      html += '<button class="btn" data-action="copy" data-url="' + url + '">Копировать</button>';
+      html += '<button class="btn btn-danger" data-action="delete" data-repo="' + p.name + '">Удалить</button>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+    c.innerHTML = html;
+  }
+
+  // Обработка кнопок на карточке
+  $('projectsContainer').addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('button[data-action]');
+    if (!btn) return;
+    var a = btn.getAttribute('data-action'), repo = btn.getAttribute('data-repo');
+    if (a === 'edit') openEditor(repo);
+    else if (a === 'delete') deleteProject(repo);
+    else if (a === 'rename') renameProject(repo);
+    else if (a === 'copy') {
+      var u = btn.getAttribute('data-url');
+      if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () {
+        var o = btn.textContent; btn.textContent = '✓ Скопировано';
+        setTimeout(function () { btn.textContent = o; }, 1500);
+      });
+      else prompt('URL:', u);
+    }
+  });
+
+  // УДАЛЕНИЕ
+  function deleteProject(repo) {
+    if (!confirm('Удалить сайт «' + repo + '»? Это действие необратимо.')) return;
+    ghFetch('/repos/' + state.user.login + '/' + repo, { method: 'DELETE' })
+      .then(loadProjects)
+      .catch(function (e) { alert('Ошибка: ' + e.message); });
+  }
+
+  // ПЕРЕИМЕНОВАНИЕ РЕПОЗИТОРИЯ (Смена URL)
+  function renameProject(oldRepo) {
+    var newRepo = prompt('Введите новое имя для сайта (английские буквы, цифры и дефис, без пробелов):', oldRepo);
+    if (!newRepo || newRepo === oldRepo) return;
+    
+    // Валидация имени
+    if (!/^[a-zA-Z0-9_.-]+$/.test(newRepo)) {
+      alert('Ошибка: имя может содержать только английские буквы, цифры, дефис, точку и подчеркивание.');
+      return;
+    }
+
+    setStatus('status', 'Переименование...');
+    ghFetch('/repos/' + state.user.login + '/' + oldRepo, {
+      method: 'PATCH',
+      body: JSON.stringify({ name: newRepo })
+    }).then(function () {
+      alert('Ссылка успешно изменена!\n\nНовый адрес: https://' + state.user.login + '.github.io/' + newRepo + '/\n\nПодождите 1-2 минуты, пока GitHub обновит страницу.');
+      loadProjects();
+    }).catch(function (e) {
+      alert('Ошибка переименования: ' + e.message);
+    });
+  }
+
+  // РЕДАКТОР
+  function openEditor(repo) {
+    state.currentProject = repo; state.currentFile = null;
+    setText('editTitle', 'Редактирование: ' + repo);
+    var siteUrl = 'https://' + state.user.login + '.github.io/' + repo + '/';
+    setText('editSubtitle', siteUrl);
+    $('editSiteLink').href = siteUrl;
+    $('fileTree').innerHTML = '<div class="loading">Загрузка...</div>';
+    $('editorPane').innerHTML = '<div class="empty-state">Выберите файл</div>';
+    setText('editStatus', '');
+    showView('edit');
+
+    ghFetch('/repos/' + state.user.login + '/' + repo).then(function (r) {
+      state.currentBranch = r.default_branch || 'main';
+      return ghFetch('/repos/' + state.user.login + '/' + repo + '/git/trees/' + state.currentBranch + '?recursive=1');
+    }).then(function (tree) {
+      var files = (tree.tree || []).filter(function (i) { return i.type === 'blob'; });
+      renderFileTree(files);
+    }).catch(function (e) {
+      $('fileTree').innerHTML = '<div style="color:#f87171;padding:8px;">' + e.message + '</div>';
+    });
+  }
+
+  function renderFileTree(files) {
+    if (files.length === 0) { $('fileTree').innerHTML = '<div class="empty-state">Пусто</div>'; return; }
+    var groups = {};
+    files.forEach(function (f) {
+      var parts = f.path.split('/');
+      var dir = parts.length > 1 ? parts.slice(0, -1).join('/') : '';
+      if (!groups[dir]) groups[dir] = [];
+      groups[dir].push(f);
+    });
+    var html = '';
+    Object.keys(groups).sort().forEach(function (dir) {
+      if (dir) html += '<div class="folder-label">📁 ' + dir + '/</div>';
+      groups[dir].sort(function (a, b) { return a.path.localeCompare(b.path); }).forEach(function (f) {
+        var name = f.path.split('/').pop();
+        html += '<div class="file-item" data-path="' + f.path + '" title="' + f.path + '">📄 ' + name + '</div>';
+      });
+    });
+    $('fileTree').innerHTML = html;
+  }
+
+  $('fileTree').addEventListener('click', function (e) {
+    var item = e.target.closest && e.target.closest('.file-item');
+    if (!item) return;
+    var items = document.querySelectorAll('.file-item');
+    for (var i = 0; i < items.length; i++) items[i].classList.remove('active');
+    item.classList.add('active');
+    loadFileContent(item.getAttribute('data-path'));
+  });
+
+  function loadFileContent(path) {
+    state.currentFile = path;
+    var encoded = encodeURIComponent(path).replace(/%2F/g, '/');
+    $('editorPane').innerHTML = '<div class="loading">Загрузка...</div>';
+    ghFetch('/repos/' + state.user.login + '/' + state.currentProject + '/contents/' + encoded + '?ref=' + state.currentBranch)
+      .then(function (data) {
+        if (isTextFile(path)) {
+          var text = '';
+          try { text = base64ToText(data.content); } catch (e) { text = atob(data.content); }
+          renderTextEditor(path, text, data.sha);
+        } else {
+          renderBinaryEditor(path, data);
+        }
+      }).catch(function (e) {
+        $('editorPane').innerHTML = '<div style="color:#f87171;padding:16px;">' + e.message + '</div>';
+      });
+  }
+
+  function renderTextEditor(path, text, sha) {
+    $('editorPane').innerHTML =
+      '<div class="editor-header"><span>📄 ' + path + '</span>' +
+      '<button class="btn btn-primary" id="saveFileBtn">💾 Сохранить</button></div>' +
+      '<textarea class="editor" id="editorTextarea" spellcheck="false"></textarea>';
+    $('editorTextarea').value = text;
+    $('saveFileBtn').addEventListener('click', function () {
+      saveFile(path, $('editorTextarea').value, sha);
+    });
+  }
+
+  function renderBinaryEditor(path, data) {
+    var html = '<div class="editor-header"><span>📄 ' + path + '</span></div>';
+    html += '<div style="padding:20px;color:#94a3b8;text-align:center;">Бинарный файл.<br><br>';
+    if (data.html_url) html += '<a class="btn" href="' + data.html_url + '" target="_blank" rel="noopener">Открыть на GitHub</a>';
+    html += '</div>';
+    $('editorPane').innerHTML = html;
+  }
+
+  function saveFile(path, text, sha) {
+    var encoded = encodeURIComponent(path).replace(/%2F/g, '/');
+    var btn = $('saveFileBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Сохранение...'; }
+    setText('editStatus', 'Сохранение ' + path + '...');
+    var b64;
+    try { b64 = textToBase64(text); } catch (e) { alert(e.message); return; }
+    ghFetch('/repos/' + state.user.login + '/' + state.currentProject + '/contents/' + encoded, {
+      method: 'PUT',
+      body: JSON.stringify({ message: 'Update ' + path, content: b64, sha: sha, branch: state.currentBranch })
+    }).then(function (r) {
+      setText('editStatus', '✓ Сохранено (' + r.commit.sha.substring(0, 7) + ')');
+      return loadFileContent(path);
+    }).catch(function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '💾 Сохранить'; }
+      setText('editStatus', '✗ ' + e.message);
+    });
+  }
+
+  // Обработка загрузки
+  function handleFilesForDeploy(files) {
+    if (state.deploying) return;
+    files = stripCommonRoot(files);
+    files = autoRenameToIndex(files); // Автопереименование
+    
+    var paths = Object.keys(files);
+    if (paths.length === 0) { setStatus('status', 'Нет файлов', 'error'); return; }
+    
+    state.deploying = true;
+    setStatus('status', '');
+    deployFiles(files).then(function (r) {
+      $('progressFill').style.width = '100%';
+      setStatus('status', 'Готово!', 'success');
+      setTimeout(function () {
+        state.deploying = false;
+        $('progressBar').classList.remove('active');
+        $('progressFill').style.width = '0%';
+        setStatus('status', '');
+        showView('projects'); loadProjects();
+        alert('Сайт успешно создан!\n\nURL: ' + r.url + '\n\nСтраница станет доступна в течение 1–3 минут.');
+      }, 400);
+    }).catch(function (e) {
+      state.deploying = false;
+      $('progressBar').classList.remove('active');
+      $('progressFill').style.width = '0%';
+      setStatus('status', 'Ошибка: ' + e.message, 'error');
+    });
+  }
+
+  // Вход / Выход
+  $('loginBtn').addEventListener('click', function () {
+    var t = $('inputToken').value.trim();
+    if (!t) { setText('loginStatus', 'Введите токен'); return; }
+    $('loginBtn').disabled = true;
+    setText('loginStatus', 'Проверка...');
+    validateToken(t).then(function (u) {
+      state.token = t; state.user = u;
+      localStorage.setItem('dc_token', t);
+      enterApp();
+    }).catch(function (e) {
+      $('loginBtn').disabled = false;
+      setText('loginStatus', 'Ошибка: ' + e.message);
+    });
+  });
+
+  $('inputToken').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('loginBtn').click(); });
+
+  $('logoutBtn').addEventListener('click', function () {
+    if (!confirm('Выйти из аккаунта? Проекты на GitHub останутся, но токен будет удален.')) return;
+    localStorage.removeItem('dc_token');
+    state.token = ''; state.user = null; state.projects = [];
+    state.currentProject = null; state.currentFile = null; state.currentBranch = null;
+    state.deploying = false;
+    $('inputToken').value = '';
+    $('loginStatus').textContent = '';
+    $('loginBtn').disabled = false;
+    showView('login');
+  });
+
+  $('newProjectBtn').addEventListener('click', function () {
+    setStatus('status', ''); $('progressBar').classList.remove('active'); $('progressFill').style.width = '0%';
+    showView('deploy');
+  });
+  $('backToProjectsBtn').addEventListener('click', function () {
+    if (state.deploying) return;
+    showView('projects'); loadProjects();
+  });
+  $('backFromEditBtn').addEventListener('click', function () { showView('projects'); loadProjects(); });
+
+  // Инпуты файлов
+  function setupInput(inputId) {
+    $(inputId).addEventListener('change', function (e) {
+      var f = e.target.files;
+      if (!f || f.length === 0) return;
+      setStatus('status', 'Чтение файлов...');
+      readInputFiles(f).then(handleFilesForDeploy).catch(function (err) {
+        setStatus('status', 'Ошибка: ' + err.message, 'error');
+      });
+      e.target.value = '';
+    });
+  }
+  setupInput('folderInput');
+  setupInput('fileInput');
+  
+  $('zipInput').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    setStatus('status', 'Распаковка...');
+    readZipFile(f).then(handleFilesForDeploy).catch(function (err) {
+      setStatus('status', 'Ошибка ZIP: ' + err.message, 'error');
+    });
+    e.target.value = '';
+  });
+
+  // Drag & Drop
+  var dz = $('dropZone');
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); dz.classList.add('dragover'); });
+  });
+  ['dragleave', 'dragend'].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (e.target === dz) dz.classList.remove('dragover');
+    });
+  });
+  
+  dz.addEventListener('drop', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    dz.classList.remove('dragover');
+    if (state.deploying) return;
+
+    var dt = e.dataTransfer;
+    var files = Array.prototype.slice.call(dt.files);
+    var zip = null;
+    
+    for (var i = 0; i < files.length; i++) {
+      if (files[i].name.toLowerCase().slice(-4) === '.zip') { zip = files[i]; break; }
+    }
+    if (zip) {
+      setStatus('status', 'Распаковка ZIP...');
+      readZipFile(zip).then(handleFilesForDeploy).catch(function (err) {
+        setStatus('status', 'Ошибка ZIP: ' + err.message, 'error');
+      });
+      return;
+    }
+
+    if (dt.items && dt.items.length && dt.items[0].webkitGetAsEntry) {
+      var hasDir = false;
+      for (var j = 0; j < dt.items.length; j++) {
+        var entry = dt.items[j].webkitGetAsEntry();
+        if (entry && entry.isDirectory) { hasDir = true; break; }
+      }
+      if (hasDir) {
+        setStatus('status', 'Чтение папок...');
+        readDroppedItems(dt.items).then(handleFilesForDeploy).catch(function (err) {
+          setStatus('status', 'Ошибка: ' + err.message, 'error');
+        });
+        return;
+      }
+    }
+
+    if (files.length > 0) {
+      setStatus('status', 'Чтение файлов...');
+      readInputFiles(files).then(handleFilesForDeploy).catch(function (err) {
+        setStatus('status', 'Ошибка: ' + err.message, 'error');
+      });
+    } else {
+      setStatus('status', 'Файлы не распознаны', 'error');
+    }
+  });
+
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  function enterApp() {
+    $('userAvatar').textContent = (state.user.login || '?').charAt(0).toUpperCase();
+    $('userName').textContent = state.user.login;
+    showView('projects'); loadProjects();
+  }
+
+  (function init() {
+    if (!state.token) { showView('login'); return; }
+    validateToken(state.token).then(function (u) { state.user = u; enterApp(); })
+      .catch(function () {
+        localStorage.removeItem('dc_token');
+        state.token = ''; showView('login');
+      });
+  })();
+})();
+</script>
+</body>
+</html>
